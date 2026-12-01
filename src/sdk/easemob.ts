@@ -14,18 +14,25 @@ function normalize(m: any): ChatMessage {
   const session = useSessionStore().sessionInfo
   const userId = useUserStore().userId
   let senderType: MsgSenderType = 'AI'
+  let senderName = ''
   if (m.from === userId) {
     senderType = 'USER'
   } else if (m.from === session?.agent?.id) {
     senderType = 'AGENT'
+    senderName = session?.agent?.nickname || ''
+  } else if (session?.members?.some((x) => x.agentId === m.from)) {
+    senderType = 'AGENT'
+    senderName = session?.members?.find((x) => x.agentId === m.from)?.nickname || ''
   } else if (m.from === session?.aiAccount?.id) {
     senderType = 'AI'
+    senderName = session?.aiAccount?.nickname || '智能客服'
   }
   return {
     id: m.id || m.msgId,
     msgId: m.id || m.msgId,
     senderType,
     senderId: m.from,
+    senderName,
     msgType: (m.type?.toUpperCase() || 'TXT') as MsgType,
     content: m.msg || m.data || '',
     status: 'sent',
@@ -53,6 +60,8 @@ export function bindMessageListener() {
         sessionStore.applySystemEvent({ type: 'QUEUE_UPDATE', position: ext.position })
       } else if (ext.bizType === 'CLOSED') {
         sessionStore.applySystemEvent({ type: 'CLOSED' })
+      } else if (ext.bizType === 'INVITED') {
+        sessionStore.applySystemEvent({ type: 'INVITED', agent: ext.agent })
       }
       msgStore.append(normalize(m))
     },

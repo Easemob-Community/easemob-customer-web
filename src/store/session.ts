@@ -34,10 +34,13 @@ export const useSessionStore = defineStore('session', () => {
         groupId: res.data.groupId,
         status: res.data.status,
         handlerType: res.data.handlerType,
+        scene: res.data.scene || 'ONE_TO_ONE',
         aiAccount: res.data.aiAccount || {
           id: res.data.aiAccountId || '',
           nickname: res.data.aiNickname || '智能客服'
         },
+        teamName: res.data.teamName,
+        members: res.data.members || [],
         welcome: res.data.welcome,
         queuePosition: 0
       }
@@ -61,6 +64,14 @@ export const useSessionStore = defineStore('session', () => {
       sessionInfo.value.queuePosition = e.position ?? 0
     } else if (e.type === 'CLOSED') {
       sessionInfo.value.status = 'CLOSED' as SessionStatus
+    } else if (e.type === 'INVITED') {
+      sessionInfo.value.scene = 'COLLABORATIVE'
+      if (e.agent && !sessionInfo.value.members?.some((m) => m.agentId === e.agent.id)) {
+        sessionInfo.value.members = [
+          ...(sessionInfo.value.members || []),
+          { agentId: e.agent.id, nickname: e.agent.nickname, role: e.agent.role }
+        ]
+      }
     }
   }
 

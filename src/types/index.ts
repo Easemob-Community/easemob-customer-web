@@ -2,6 +2,14 @@ export type SessionStatus = 'CREATED' | 'AI_SERVING' | 'HUMAN_SERVING' | 'CLOSED
 
 export type HandlerType = 'AI' | 'HUMAN'
 
+export type SceneType = 'ONE_TO_ONE' | 'COLLABORATIVE' | 'DEDICATED'
+
+export interface SessionMember {
+  agentId: string
+  nickname: string
+  role: string
+}
+
 export type MsgSenderType = 'USER' | 'AI' | 'AGENT' | 'SYSTEM'
 
 export type MsgType = 'TXT' | 'IMG' | 'FILE'
@@ -32,8 +40,11 @@ export interface SessionInfo {
   groupId: string
   status: SessionStatus
   handlerType: HandlerType
+  scene?: SceneType
   aiAccount: { id: string; nickname: string }
   agent?: { id: string; nickname: string; avatar?: string }
+  teamName?: string
+  members?: SessionMember[]
   welcome?: string
   queuePosition: number
 }
@@ -43,9 +54,13 @@ export interface StartSessionResp {
   groupId: string
   status: SessionStatus
   handlerType: HandlerType
+  scene?: SceneType
   aiAccount?: { id: string; nickname: string }
   aiAccountId?: string
   aiNickname?: string
+  teamId?: number
+  teamName?: string
+  members?: SessionMember[]
   welcome: string
 }
 

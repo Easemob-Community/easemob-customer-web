@@ -23,6 +23,19 @@ const isClosed = computed(() =>
   ['CLOSED', 'EVALUATED'].includes(sessionStore.sessionInfo?.status ?? '')
 )
 
+const isDedicated = computed(() => sessionStore.sessionInfo?.scene === 'DEDICATED')
+
+const teamName = computed(() => sessionStore.sessionInfo?.teamName || '')
+
+const teamMembers = computed(() => sessionStore.sessionInfo?.members || [])
+
+const title = computed(() => {
+  const scene = sessionStore.sessionInfo?.scene
+  if (scene === 'DEDICATED') return '我的支持群'
+  if (scene === 'COLLABORATIVE') return '协同服务'
+  return '在线客服'
+})
+
 async function start() {
   await sessionStore.start('web')
   started.value = true
@@ -87,9 +100,10 @@ watch(
 <template>
   <div class="chat-page">
     <div class="chat-header">
-      <span class="title">在线客服</span>
+      <span class="title">{{ title }}</span>
       <span v-if="sessionStore.sessionInfo" class="status">
         <template v-if="isClosed">已结束</template>
+        <template v-else-if="isDedicated">{{ teamName || '专属服务' }}</template>
         <template v-else>
           {{ sessionStore.sessionInfo.handlerType === 'HUMAN' ? '人工服务中' : '智能客服' }}
         </template>
@@ -109,6 +123,10 @@ watch(
         :welcome="sessionStore.sessionInfo?.welcome"
         @clickQuestion="onSend"
       />
+      <div v-if="isDedicated && teamMembers.length" class="team-panel">
+        <span class="team-label">服务团队：</span>
+        <span v-for="m in teamMembers" :key="m.agentId" class="team-member">{{ m.nickname }}</span>
+      </div>
       <MessageList />
       <div v-if="isClosed" class="closed-bar">
         <span class="closed-text">会话已结束</span>
@@ -174,6 +192,26 @@ watch(
 }
 .start-btn:disabled {
   opacity: 0.7;
+}
+.team-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: #fff;
+  border-bottom: 1px solid #f0f0f0;
+}
+.team-label {
+  font-size: 13px;
+  color: #666;
+}
+.team-member {
+  font-size: 12px;
+  padding: 2px 10px;
+  background: #eef2ff;
+  color: #3b6cff;
+  border-radius: 12px;
 }
 .closed-bar {
   display: flex;
