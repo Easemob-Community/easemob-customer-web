@@ -1,34 +1,32 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
+import { EmMessageInput, EmMessageList, useUIKit } from '@easemob-community/uikit-im'
+import type { ChatConfig } from '@easemob-community/uikit-im'
 import { useSessionStore } from '@/store/session'
-import { useMessageStore } from '@/store/message'
-import { useUserStore } from '@/store/user'
-import { sendGroupText } from '@/sdk/message'
-import { loginEasemob, bindMessageListener } from '@/sdk/easemob'
-import { recordMessage } from '@/api/session'
-import MessageList from './components/MessageList.vue'
-import ChatInput from './components/ChatInput.vue'
-import TransferBar from './components/TransferBar.vue'
+import { useCustomerChat } from './composables/useCustomerChat'
 import WelcomeCard from './components/WelcomeCard.vue'
 import EvaluateDialog from './components/EvaluateDialog.vue'
 
 const sessionStore = useSessionStore()
-const msgStore = useMessageStore()
-const userStore = useUserStore()
-
-const started = ref(false)
-const showEvaluate = ref(false)
+const { h5 } = useUIKit()
+const {
+  started,
+  sending,
+  transferring,
+  showEvaluate,
+  start,
+  restart,
+  sendText,
+  transfer,
+  recordSentMessage
+} = useCustomerChat()
 
 const isClosed = computed(() =>
   ['CLOSED', 'EVALUATED'].includes(sessionStore.sessionInfo?.status ?? '')
 )
-
 const isDedicated = computed(() => sessionStore.sessionInfo?.scene === 'DEDICATED')
-
 const teamName = computed(() => sessionStore.sessionInfo?.teamName || '')
-
 const teamMembers = computed(() => sessionStore.sessionInfo?.members || [])
-
 const title = computed(() => {
   const scene = sessionStore.sessionInfo?.scene
   if (scene === 'DEDICATED') return '我的支持群'
@@ -36,65 +34,63 @@ const title = computed(() => {
   return '在线客服'
 })
 
-async function start() {
-  await sessionStore.start('web')
-  started.value = true
-  bindMessageListener()
-  await loginEasemob(userStore.userId, userStore.easemobToken)
-}
-
-async function onStartWithQuestion(q: string) {
-  await start()
-  onSend(q)
-}
-
-async function restart() {
-  showEvaluate.value = false
-  msgStore.clear()
-  await start()
-}
-
-async function onSend(text: string) {
-  if (!sessionStore.sessionInfo || isClosed.value) return
-  const sessionId = sessionStore.sessionInfo.sessionId
-  const localId = 'local-' + Date.now()
-  msgStore.append({
-    id: localId,
-    senderType: 'USER',
-    senderId: userStore.userId,
-    msgType: 'TXT',
-    content: text,
-    status: 'sending',
-    createTime: new Date().toISOString()
-  } as any)
-  try {
-    await sendGroupText(text)
-    await recordMessage({ sessionId, content: text, type: 'TXT' })
-    msgStore.markSent(localId)
-  } catch (e) {
-    console.error('send failed', e)
-    msgStore.markFailed(localId)
-  }
-}
-
-async function onTransfer() {
-  if (isClosed.value) return
-  try {
-    await sessionStore.transferToHuman('USER_TRANSFER')
-    await onSend('转人工')
-  } catch (e) {
-    console.error('transfer failed', e)
-  }
-}
-
-watch(
-  () => sessionStore.sessionInfo?.status,
-  (status) => {
-    if (status === 'CLOSED') {
-      showEvaluate.value = true
+const chatConfig: ChatConfig = {
+  enableDraft: false,
+  hooks: {
+    resolveExt: ({ conversationId }) => {
+      const session = sessionStore.sessionInfo
+      if (!session || session.groupId !== conversationId) {
+        throw new Error('会话已切换，请重新发送')
+      }
+      return { sessionId: session.sessionId }
+    },
+    afterSend: recordSentMessage
+  },
+  input: {
+    mode: 'simple',
+    showSendButton: true,
+    resizable: false,
+    expandable: false,
+    enableTyping: false,
+    features: {
+      emoji: false,
+      image: false,
+      file: false,
+      voice: false,
+      video: false,
+      translation: false,
+      contactCard: false,
+      mention: false
     }
-  }
-)
+  },
+  messageList: {
+    showAvatar: true,
+    showSelfAvatar: false,
+    showTime: 'always',
+    bubbleShape: 'round',
+    messageGap: 12,
+    messagePadding: 16,
+    loadHistory: { enable: true, mode: 'auto' },
+    pinnedBar: { visible: false },
+    search: { enabled: false },
+    messageStatus: { showText: false }
+  },
+  messageAction: {
+    enableQuote: false,
+    enableCopy: true,
+    enableDownload: true,
+    enableDelete: false,
+    enableRecall: false,
+    enableRecallOther: false,
+    enableEdit: false,
+    enableForward: false,
+    enableMultiSelect: false,
+    enableTranslate: false,
+    enableVoiceToText: false,
+    enablePin: false
+  },
+  groupReadReceipt: { enabled: false }
+}
 </script>
 
 <template>
@@ -111,8 +107,8 @@ watch(
     </div>
 
     <div v-if="!started" class="start-panel">
-      <WelcomeCard welcome="" @clickQuestion="onStartWithQuestion" />
-      <button class="start-btn" :disabled="sessionStore.loading" @click="start">
+      <WelcomeCard welcome="" @click-question="start" />
+      <button class="start-btn" :disabled="sessionStore.loading" @click="start()">
         {{ sessionStore.loading ? '接入中...' : '开始咨询' }}
       </button>
     </div>
@@ -121,22 +117,41 @@ watch(
       <WelcomeCard
         v-if="!isClosed"
         :welcome="sessionStore.sessionInfo?.welcome"
-        @clickQuestion="onSend"
+        @click-question="sendText"
       />
       <div v-if="isDedicated && teamMembers.length" class="team-panel">
         <span class="team-label">服务团队：</span>
         <span v-for="m in teamMembers" :key="m.agentId" class="team-member">{{ m.nickname }}</span>
       </div>
-      <MessageList />
+      <EmMessageList class="uikit-message-list" :config="chatConfig" />
       <div v-if="isClosed" class="closed-bar">
         <span class="closed-text">会话已结束</span>
-        <button class="restart-btn" :disabled="sessionStore.loading" @click="restart">
+        <button class="restart-btn" :disabled="sessionStore.loading || sending" @click="restart">
           {{ sessionStore.loading ? '接入中...' : '重新咨询' }}
         </button>
       </div>
       <template v-else>
-        <TransferBar v-if="sessionStore.sessionInfo?.handlerType === 'AI'" @transfer="onTransfer" />
-        <ChatInput :disabled="isClosed" @send="onSend" @transfer="onTransfer" />
+        <div v-if="sessionStore.sessionInfo?.queuePosition" class="queue-tip">
+          正在为您排队，当前第 {{ sessionStore.sessionInfo.queuePosition }} 位，请稍候～
+        </div>
+        <EmMessageInput
+          class="uikit-message-input"
+          :config="chatConfig"
+          :is-group="true"
+          :keyboard-height="h5.keyboardHeight.value"
+        >
+          <template #toolbar-extra>
+            <button
+              v-if="sessionStore.sessionInfo?.handlerType === 'AI'"
+              type="button"
+              class="transfer-btn"
+              :disabled="sending || transferring"
+              @click="transfer"
+            >
+              转人工
+            </button>
+          </template>
+        </EmMessageInput>
       </template>
       <EvaluateDialog
         v-if="showEvaluate && sessionStore.sessionInfo"
@@ -152,6 +167,8 @@ watch(
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
+  min-height: 0;
   max-width: 480px;
   margin: 0 auto;
   background: #fff;
@@ -160,9 +177,11 @@ watch(
 }
 .chat-header {
   display: flex;
+  flex: none;
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
+  padding-top: calc(12px + var(--uikit-safe-top, 0px));
   background: #3b6cff;
   color: #fff;
 }
@@ -195,6 +214,7 @@ watch(
 }
 .team-panel {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
@@ -213,12 +233,19 @@ watch(
   color: #3b6cff;
   border-radius: 12px;
 }
+.uikit-message-list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
 .closed-bar {
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: center;
   gap: 10px;
   padding: 16px 12px;
+  padding-bottom: calc(16px + var(--uikit-safe-bottom, 0px));
   border-top: 1px solid #e5e5e5;
   background: #fafafa;
 }
@@ -237,5 +264,32 @@ watch(
 }
 .restart-btn:disabled {
   opacity: 0.7;
+}
+.uikit-message-input {
+  flex: none;
+}
+.transfer-btn {
+  align-self: center;
+  padding: 6px 12px;
+  border: 1px solid var(--uikit-primary-color);
+  border-radius: var(--uikit-components-radius);
+  color: var(--uikit-primary-color);
+  background: var(--uikit-bg-base);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.transfer-btn:disabled {
+  border-color: var(--uikit-border-color);
+  color: var(--uikit-text-tertiary);
+  cursor: not-allowed;
+}
+.queue-tip {
+  flex: none;
+  padding: 8px 16px;
+  border-top: 1px solid var(--uikit-border-light);
+  color: var(--uikit-warning-color);
+  background: var(--uikit-bg-base);
+  font-size: 14px;
+  text-align: center;
 }
 </style>

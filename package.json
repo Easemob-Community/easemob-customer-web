@@ -9,17 +9,18 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "vue": "^3.5.13",
-    "pinia": "^2.2.4",
+    "@easemob-community/uikit-im": "3.16.0",
+    "@easemob-community/uikit-sdk-websdk5": "1.8.0",
     "axios": "^1.7.7",
     "dayjs": "^1.11.13",
-    "easemob-websdk": "^4.11.0"
+    "pinia": "^2.2.4",
+    "vue": "^3.5.13"
   },
   "devDependencies": {
+    "@types/node": "^22.10.5",
     "@vitejs/plugin-vue": "^5.2.1",
-    "vite": "^6.0.7",
     "typescript": "^5.6.3",
-    "vue-tsc": "^2.1.10",
-    "@types/node": "^22.10.5"
+    "vite": "^6.0.7",
+    "vue-tsc": "^2.1.10"
   }
 }

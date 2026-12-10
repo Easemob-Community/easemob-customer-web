@@ -10,29 +10,25 @@ export interface SessionMember {
   role: string
 }
 
-export type MsgSenderType = 'USER' | 'AI' | 'AGENT' | 'SYSTEM'
+export interface SessionAgent {
+  id: string
+  nickname: string
+  avatar?: string
+  role?: string
+}
 
-export type MsgType = 'TXT' | 'IMG' | 'FILE'
+export type CustomerSystemEventType = 'TRANSFERRED' | 'QUEUE_UPDATE' | 'CLOSED' | 'INVITED'
+
+export interface CustomerSystemEvent {
+  type: CustomerSystemEventType
+  agent?: SessionAgent
+  position?: number
+}
 
 export interface ApiResult<T = any> {
   code: number
   msg: string
   data: T
-}
-
-export interface ChatMessage {
-  id: string
-  msgId?: string
-  senderType: MsgSenderType
-  senderId: string
-  senderName?: string
-  avatar?: string
-  msgType: MsgType
-  content: string
-  status: 'sending' | 'sent' | 'failed'
-  createTime: string
-  bizType?: string
-  ext?: Record<string, any>
 }
 
 export interface SessionInfo {
@@ -42,7 +38,7 @@ export interface SessionInfo {
   handlerType: HandlerType
   scene?: SceneType
   aiAccount: { id: string; nickname: string }
-  agent?: { id: string; nickname: string; avatar?: string }
+  agent?: SessionAgent
   teamName?: string
   members?: SessionMember[]
   welcome?: string

@@ -10,7 +10,7 @@
 
 ## 技术栈
 
-Vue 3 + Vite + TypeScript · Pinia · Axios · 环信 Web SDK(easemob-websdk,消息长连接)
+Vue 3 + Vite + TypeScript · Pinia · Axios · 环信 Vue UIKit(`@easemob-community/uikit-im` + Web SDK 5 适配器)
 
 ## 功能
 
@@ -25,9 +25,8 @@ Vue 3 + Vite + TypeScript · Pinia · Axios · 环信 Web SDK(easemob-websdk,消
 ```
 src/
 ├── api/      # 后端接口封装(会话、消息、评分)
-├── sdk/      # 环信 IM 连接与消息收发
-├── store/    # Pinia 状态(会话、消息列表)
-├── views/    # 聊天主界面
+├── store/    # Pinia 状态(客服会话、访客身份)
+├── views/    # UIKit 聊天主界面、客服业务组件与编排 composable
 └── types/    # TS 类型定义
 ```
 
@@ -37,6 +36,8 @@ src/
 npm install
 npm run dev        # http://localhost:5173,API 默认代理到 http://localhost:8080
 ```
+
+当前分支通过 Vite / TypeScript alias 使用同级仓库 `../../UIKIT/easemob-uikit-vue` 的 UIKit 构建产物。修改 UIKit 后，先在该仓库执行 `pnpm -F @easemob-community/uikit-im build`，再启动或构建本项目；发布包含新 API 的 UIKit 版本后，可移除 alias 并改回 npm 包入口。
 
 ## 构建与部署
 

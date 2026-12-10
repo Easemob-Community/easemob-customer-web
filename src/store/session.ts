@@ -2,8 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import * as sessionApi from '@/api/session'
 import { useUserStore } from './user'
-import { useMessageStore } from './message'
-import type { HandlerType, SessionInfo, SessionStatus } from '@/types'
+import type { CustomerSystemEvent, HandlerType, SessionInfo, SessionStatus } from '@/types'
 
 export const useSessionStore = defineStore('session', () => {
   const sessionInfo = ref<SessionInfo | null>(null)
@@ -13,21 +12,9 @@ export const useSessionStore = defineStore('session', () => {
     loading.value = true
     try {
       const userStore = useUserStore()
-      if (!userStore.token) {
-        const guest = await sessionApi.guestToken({
-          userId: userStore.userId || undefined,
-          nickname: userStore.nickname,
-          channel
-        })
-        if (guest.code !== 0) throw new Error(guest.msg)
-        userStore.setUser({
-          userId: guest.data.userId,
-          token: guest.data.token,
-          easemobToken: guest.data.easemobToken
-        })
-      }
+      await userStore.ensureCredentials(channel)
 
-      const res = await sessionApi.startSession({ userId: userStore.userId!, channel })
+      const res = await sessionApi.startSession({ userId: userStore.userId, channel })
       if (res.code !== 0) throw new Error(res.msg)
       sessionInfo.value = {
         sessionId: res.data.sessionId,
@@ -44,17 +31,13 @@ export const useSessionStore = defineStore('session', () => {
         welcome: res.data.welcome,
         queuePosition: 0
       }
-      const msgStore = useMessageStore()
-      if (res.data.welcome) {
-        msgStore.appendSystem(res.data.welcome)
-      }
       return res.data
     } finally {
       loading.value = false
     }
   }
 
-  function applySystemEvent(e: { type: string; agent?: any; position?: number }) {
+  function applySystemEvent(e: CustomerSystemEvent) {
     if (!sessionInfo.value) return
     if (e.type === 'TRANSFERRED') {
       sessionInfo.value.handlerType = 'HUMAN'
@@ -66,10 +49,11 @@ export const useSessionStore = defineStore('session', () => {
       sessionInfo.value.status = 'CLOSED' as SessionStatus
     } else if (e.type === 'INVITED') {
       sessionInfo.value.scene = 'COLLABORATIVE'
-      if (e.agent && !sessionInfo.value.members?.some((m) => m.agentId === e.agent.id)) {
+      const agent = e.agent
+      if (agent && !sessionInfo.value.members?.some((m) => m.agentId === agent.id)) {
         sessionInfo.value.members = [
           ...(sessionInfo.value.members || []),
-          { agentId: e.agent.id, nickname: e.agent.nickname, role: e.agent.role }
+          { agentId: agent.id, nickname: agent.nickname, role: agent.role || '' }
         ]
       }
     }
