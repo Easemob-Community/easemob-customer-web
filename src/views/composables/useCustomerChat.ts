@@ -45,6 +45,8 @@ export function useCustomerChat() {
   const sending = ref(false)
   const showEvaluate = ref(false)
   const transferring = ref(false)
+  const waitingForHuman = ref(false)
+  const evaluationScore = ref<number | null>(null)
   let startPromise: Promise<void> | null = null
   let tokenRefreshPromise: Promise<void> | null = null
   let generation = 0
@@ -82,9 +84,19 @@ export function useCustomerChat() {
   }, { flush: 'post' })
 
   watch(
+    () => sessionStore.sessionInfo?.handlerType,
+    (handlerType) => {
+      if (handlerType === 'HUMAN') waitingForHuman.value = false
+    }
+  )
+
+  watch(
     () => sessionStore.sessionInfo?.status,
-    (status, previous) => {
-      if (status === 'CLOSED' && previous !== 'CLOSED') showEvaluate.value = true
+    (status) => {
+      if (status === 'CLOSED' || status === 'EVALUATED') {
+        waitingForHuman.value = false
+        showEvaluate.value = false
+      }
     }
   )
 
@@ -205,16 +217,24 @@ export function useCustomerChat() {
 
   async function restart() {
     showEvaluate.value = false
+    waitingForHuman.value = false
+    evaluationScore.value = null
     await start()
+  }
+
+  function completeEvaluation(score: number) {
+    evaluationScore.value = score
+    showEvaluate.value = false
+    sessionStore.markEvaluated()
   }
 
   async function transfer() {
     const session = sessionStore.sessionInfo
-    if (transferring.value || !session || session.handlerType !== 'AI' || ['CLOSED', 'EVALUATED'].includes(session.status)) return
+    if (transferring.value || waitingForHuman.value || !session || session.handlerType !== 'AI' || ['CLOSED', 'EVALUATED'].includes(session.status)) return
     transferring.value = true
     try {
       await sessionStore.transferToHuman('USER_TRANSFER')
-      await sendText('转人工')
+      waitingForHuman.value = sessionStore.sessionInfo?.handlerType === 'AI'
     } catch (error) {
       console.error('transfer failed', error)
       toast.error('转人工失败，请稍后重试')
@@ -228,5 +248,18 @@ export function useCustomerChat() {
     leaveConversation()
   })
 
-  return { started, sending, transferring, showEvaluate, start, restart, sendText, transfer, recordSentMessage }
+  return {
+    started,
+    sending,
+    transferring,
+    waitingForHuman,
+    showEvaluate,
+    evaluationScore,
+    start,
+    restart,
+    sendText,
+    transfer,
+    completeEvaluation,
+    recordSentMessage
+  }
 }

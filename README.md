@@ -39,6 +39,8 @@ npm run dev        # http://localhost:5173,API 默认代理到 http://localhost:
 
 UIKit 使用 npm 发布的 `@easemob-community/uikit-im@3.17.0`。内置输入组件通过 `config.hooks.resolveExt` 添加客服会话扩展字段；直接调用 `useChat().sendTextMessage()` 时，通过方法的 `ext` 参数传入相同字段。
 
+后续服务端 UIKit 适配与评价漫游优化计划见 [OPTIMIZATION.md](./OPTIMIZATION.md)。
+
 ## 构建与部署
 
 ```bash

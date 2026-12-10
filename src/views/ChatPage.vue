@@ -13,18 +13,23 @@ const {
   started,
   sending,
   transferring,
+  waitingForHuman,
   showEvaluate,
+  evaluationScore,
   start,
   restart,
   sendText,
   transfer,
+  completeEvaluation,
   recordSentMessage
 } = useCustomerChat()
 
 const isClosed = computed(() =>
   ['CLOSED', 'EVALUATED'].includes(sessionStore.sessionInfo?.status ?? '')
 )
-const isDedicated = computed(() => sessionStore.sessionInfo?.scene === 'DEDICATED')
+const hasTeam = computed(() => ['DEDICATED', 'COLLABORATIVE'].includes(sessionStore.sessionInfo?.scene ?? ''))
+const waitingForAgent = computed(() => waitingForHuman.value || Boolean(sessionStore.sessionInfo?.queuePosition))
+const hasEvaluated = computed(() => sessionStore.sessionInfo?.status === 'EVALUATED' || evaluationScore.value !== null)
 const teamName = computed(() => sessionStore.sessionInfo?.teamName || '')
 const teamMembers = computed(() => sessionStore.sessionInfo?.members || [])
 const title = computed(() => {
@@ -99,7 +104,8 @@ const chatConfig: ChatConfig = {
       <span class="title">{{ title }}</span>
       <span v-if="sessionStore.sessionInfo" class="status">
         <template v-if="isClosed">已结束</template>
-        <template v-else-if="isDedicated">{{ teamName || '专属服务' }}</template>
+        <template v-else-if="sessionStore.sessionInfo.scene === 'DEDICATED'">{{ teamName || '专属服务' }}</template>
+        <template v-else-if="sessionStore.sessionInfo.scene === 'COLLABORATIVE'">协同服务中</template>
         <template v-else>
           {{ sessionStore.sessionInfo.handlerType === 'HUMAN' ? '人工服务中' : '智能客服' }}
         </template>
@@ -119,44 +125,58 @@ const chatConfig: ChatConfig = {
         :welcome="sessionStore.sessionInfo?.welcome"
         @click-question="sendText"
       />
-      <div v-if="isDedicated && teamMembers.length" class="team-panel">
-        <span class="team-label">服务团队：</span>
+      <div v-if="hasTeam && teamMembers.length" class="team-panel">
+        <span class="team-label">{{ teamName || '服务团队' }}：</span>
         <span v-for="m in teamMembers" :key="m.agentId" class="team-member">{{ m.nickname }}</span>
       </div>
       <EmMessageList class="uikit-message-list" :config="chatConfig" />
       <div v-if="isClosed" class="closed-bar">
         <span class="closed-text">会话已结束</span>
-        <button class="restart-btn" :disabled="sessionStore.loading || sending" @click="restart">
-          {{ sessionStore.loading ? '接入中...' : '重新咨询' }}
-        </button>
+        <div class="closed-actions">
+          <button v-if="!hasEvaluated" type="button" class="evaluate-btn" @click="showEvaluate = true">
+            评价本次服务
+          </button>
+          <span v-else class="evaluated-text">
+            已评价<template v-if="evaluationScore !== null"> · {{ evaluationScore }} 分</template>
+          </span>
+          <button class="restart-btn" :disabled="sessionStore.loading || sending" @click="restart">
+            {{ sessionStore.loading ? '接入中...' : '重新咨询' }}
+          </button>
+        </div>
       </div>
       <template v-else>
-        <div v-if="sessionStore.sessionInfo?.queuePosition" class="queue-tip">
-          正在为您排队，当前第 {{ sessionStore.sessionInfo.queuePosition }} 位，请稍候～
-        </div>
-        <EmMessageInput
-          class="uikit-message-input"
-          :config="chatConfig"
-          :is-group="true"
-          :keyboard-height="h5.keyboardHeight.value"
-        >
+        <div class="input-area">
+          <div v-if="waitingForAgent" class="queue-tip" role="status">
+            <template v-if="sessionStore.sessionInfo?.queuePosition">
+              正在为您排队，当前第 {{ sessionStore.sessionInfo.queuePosition }} 位，请稍候～
+            </template>
+            <template v-else>正在为您接入人工客服，请稍候～</template>
+          </div>
+          <EmMessageInput
+            class="uikit-message-input"
+            :config="chatConfig"
+            :is-group="true"
+            :keyboard-height="h5.keyboardHeight.value"
+          >
           <template #toolbar-extra>
             <button
               v-if="sessionStore.sessionInfo?.handlerType === 'AI'"
               type="button"
               class="transfer-btn"
-              :disabled="sending || transferring"
+              :disabled="sending || transferring || waitingForHuman"
               @click="transfer"
             >
-              转人工
+              {{ transferring ? '申请中…' : waitingForHuman ? '等待接入…' : '转人工' }}
             </button>
-          </template>
-        </EmMessageInput>
+            </template>
+          </EmMessageInput>
+        </div>
       </template>
       <EvaluateDialog
         v-if="showEvaluate && sessionStore.sessionInfo"
         :session-id="sessionStore.sessionInfo.sessionId"
         @close="showEvaluate = false"
+        @submitted="completeEvaluation"
       />
     </template>
   </div>
@@ -253,6 +273,25 @@ const chatConfig: ChatConfig = {
   color: #999;
   font-size: 13px;
 }
+.closed-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.evaluate-btn {
+  padding: 8px 20px;
+  border: 1px solid #3b6cff;
+  border-radius: 20px;
+  color: #3b6cff;
+  background: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+.evaluated-text {
+  color: #666;
+  font-size: 14px;
+}
 .restart-btn {
   padding: 8px 32px;
   background: #3b6cff;
@@ -264,6 +303,11 @@ const chatConfig: ChatConfig = {
 }
 .restart-btn:disabled {
   opacity: 0.7;
+}
+.input-area {
+  flex: none;
+  border-top: 1px solid var(--uikit-border-light);
+  background: var(--uikit-bg-base);
 }
 .uikit-message-input {
   flex: none;
@@ -284,9 +328,7 @@ const chatConfig: ChatConfig = {
   cursor: not-allowed;
 }
 .queue-tip {
-  flex: none;
   padding: 8px 16px;
-  border-top: 1px solid var(--uikit-border-light);
   color: var(--uikit-warning-color);
   background: var(--uikit-bg-base);
   font-size: 14px;

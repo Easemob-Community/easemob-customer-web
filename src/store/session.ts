@@ -59,6 +59,12 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
+  function markEvaluated() {
+    if (sessionInfo.value) {
+      sessionInfo.value.status = 'EVALUATED'
+    }
+  }
+
   function setHandlerType(type: HandlerType) {
     if (sessionInfo.value) {
       sessionInfo.value.handlerType = type
@@ -76,5 +82,5 @@ export const useSessionStore = defineStore('session', () => {
     if (res.code !== 0) throw new Error(res.msg)
   }
 
-  return { sessionInfo, loading, start, applySystemEvent, setHandlerType, transferToHuman }
+  return { sessionInfo, loading, start, applySystemEvent, setHandlerType, markEvaluated, transferToHuman }
 })
