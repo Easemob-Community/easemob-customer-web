@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@easemob-community/uikit-im": "3.16.0",
+    "@easemob-community/uikit-im": "3.17.0",
     "@easemob-community/uikit-sdk-websdk5": "1.8.0",
     "axios": "^1.7.7",
     "dayjs": "^1.11.13",

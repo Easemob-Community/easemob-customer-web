@@ -37,7 +37,7 @@ npm install
 npm run dev        # http://localhost:5173,API 默认代理到 http://localhost:8080
 ```
 
-当前分支通过 Vite / TypeScript alias 使用同级仓库 `../../UIKIT/easemob-uikit-vue` 的 UIKit 构建产物。修改 UIKit 后，先在该仓库执行 `pnpm -F @easemob-community/uikit-im build`，再启动或构建本项目；发布包含新 API 的 UIKit 版本后，可移除 alias 并改回 npm 包入口。
+UIKit 使用 npm 发布的 `@easemob-community/uikit-im@3.17.0`。内置输入组件通过 `config.hooks.resolveExt` 添加客服会话扩展字段；直接调用 `useChat().sendTextMessage()` 时，通过方法的 `ext` 参数传入相同字段。
 
 ## 构建与部署
 

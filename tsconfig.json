@@ -17,9 +17,7 @@
     "noFallthroughCasesInSwitch": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"],
-      "@easemob-community/uikit-im": ["../../UIKIT/easemob-uikit-vue/packages/uikit-im/dist/index.d.ts"],
-      "@easemob-community/uikit-im/websdk5": ["../../UIKIT/easemob-uikit-vue/packages/uikit-im/dist/websdk5.d.ts"]
+      "@/*": ["src/*"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.vue"],
